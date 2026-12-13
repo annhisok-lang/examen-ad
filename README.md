@@ -372,7 +372,7 @@ La señalización se realiza mediante SIP en el puerto 5060/UDP y el audio media
 
 La configuración NAT permite anunciar la IP de Ubuntu en lugar de la dirección privada del contenedor.
 
-## 10. Comandos rápidos para la defensa
+## 10. Comandos rápidos 
 
 | Acción | Comando |
 |---|---|
@@ -426,19 +426,5 @@ La llamada activa se interrumpe porque Asterisk gestiona la sesión. Los cliente
 Se necesitaría un balanceador, mantener las instancias sin estado, compartir la base de datos y ejecutar migraciones como una tarea única antes del escalado.
 
 ---
-
-## 12. Orden recomendado para la demostración
-
-1. Mostrar el repositorio y la estructura de carpetas.
-2. Ejecutar `docker compose up -d --build`.
-3. Mostrar los tres servicios con `docker compose ps`.
-4. Consultar `GET /api` y `GET /api/pais`.
-5. Abrir el frontend y demostrar el CRUD.
-6. Enviar datos inválidos y mostrar el error de Joi.
-7. Detener MySQL y mostrar el HTTP 503.
-8. Iniciar MySQL y mostrar la recuperación HTTP 200.
-9. Reiniciar los contenedores con `docker compose down` y `docker compose up -d --build`, comprobando que los datos persisten.
-10. Mostrar los endpoints PJSIP y los contactos registrados.
-11. Realizar una llamada de MicroSIP a Linphone y otra en sentido contrario, comprobando el audio bidireccional.
 
 **Resultado:** una aplicación distribuida con presentación desacoplada, API REST, almacenamiento persistente y telefonía IP gestionada mediante Asterisk en contenedores.
