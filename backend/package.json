@@ -1,0 +1,23 @@
+{
+  "name": "examen-ad-backend",
+  "version": "1.0.0",
+  "description": "API REST para la gestion de paises",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "migrate": "knex migrate:latest",
+    "seed": "knex seed:run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "joi": "^17.13.3",
+    "knex": "^3.1.0",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "mysql2": "^3.14.0",
+    "objection": "^4.4.6"
+  }
+}
