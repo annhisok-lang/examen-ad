@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Países</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <header class="encabezado">
+        <span class="decoracion">✿</span>
+        <h1>Gestión de Países</h1>
+        <p>Un pequeño espacio para administrar países ♡</p>
+    </header>
+
+    <main>
+        <section class="panel-principal">
+            <div class="panel-encabezado">
+                <div>
+                    <h2>Mis países</h2>
+                    <p class="descripcion">Administra los países registrados en el sistema.</p>
+                </div>
+
+                <button id="btnNuevo" class="btn-principal">
+                    ＋ Registrar país
+                </button>
+            </div>
+
+            <div class="barra-acciones">
+                <span class="contador" id="contadorPaises">Cargando países...</span>
+
+                <div class="acciones-superiores">
+                    <button id="btnCargar" class="btn-secundario">
+                        ↻ Actualizar lista
+                    </button>
+
+                    <a href="sip:2001" class="btn-llamar">
+                        ☎ Llamar al móvil
+                    </a>
+                </div>
+            </div>
+
+            <p id="mensaje" class="mensaje-general" aria-live="polite"></p>
+
+            <div class="tabla-contenedor">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>País</th>
+                            <th>Imagen</th>
+                            <th>Código</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="tablaPaises">
+                        <tr>
+                            <td colspan="6" class="tabla-vacia">
+                                Cargando información...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL PARA REGISTRAR Y EDITAR -->
+    <div id="modalPais" class="modal-overlay" hidden>
+        <section
+            class="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tituloModal"
+        >
+            <div class="modal-encabezado">
+                <div>
+                    <span class="modal-icono">🎀</span>
+                    <h2 id="tituloModal">Registrar país</h2>
+                    <p id="subtituloModal">Completa la información del país.</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="btn-cerrar"
+                    id="btnCerrarModal"
+                    aria-label="Cerrar ventana"
+                >×</button>
+            </div>
+
+            <form id="formPais" class="formulario-modal">
+                <div class="campo">
+                    <label for="nombre">Nombre del país</label>
+                    <input
+                        type="text"
+                        id="nombre"
+                        placeholder="Ej. Ecuador"
+                        maxlength="100"
+                        required
+                    >
+                </div>
+
+                <div class="campo">
+                    <label for="codigo">Código del país</label>
+                    <input
+                        type="text"
+                        id="codigo"
+                        placeholder="Ej. EC"
+                        maxlength="10"
+                        required
+                    >
+                    <small>Se utilizará como identificador del país.</small>
+                </div>
+
+                <div class="campo">
+                    <label for="estado">Estado</label>
+                    <select id="estado">
+                        <option value="true">Activo</option>
+                        <option value="false">Inactivo</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="imagen">Imagen del país</label>
+
+                    <div class="imagen-selector">
+                        <input
+                            type="file"
+                            id="imagen"
+                            accept="image/jpeg,image/png,image/webp"
+                        >
+
+                        <small>Formatos permitidos: JPG, PNG y WebP. Máximo 5 MB.</small>
+                    </div>
+
+                    <div id="contenedorVistaPrevia" class="vista-previa" hidden>
+                        <img id="vistaPrevia" src="" alt="Vista previa de la imagen">
+                        <div>
+                            <span id="textoVistaPrevia">Imagen seleccionada</span>
+                            <button
+                                type="button"
+                                id="btnQuitarImagen"
+                                class="btn-quitar-imagen"
+                            >
+                                Quitar imagen
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <p id="errorModal" class="error-modal" aria-live="polite"></p>
+
+                <div class="modal-botones">
+                    <button type="button" id="btnCancelar" class="btn-cancelar">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" id="btnGuardar" class="btn-principal">
+                        Guardar país
+                    </button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <!-- MODAL DE CONFIRMACIÓN PARA ELIMINAR -->
+    <div id="modalEliminar" class="modal-overlay" hidden>
+        <section
+            class="modal modal-confirmacion"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tituloEliminar"
+        >
+            <div class="confirmacion-icono">🗑️</div>
+
+            <h2 id="tituloEliminar">¿Eliminar país?</h2>
+
+            <p id="textoEliminar">
+                Esta acción no se puede deshacer.
+            </p>
+
+            <p id="errorEliminar" class="error-modal" aria-live="polite"></p>
+
+            <div class="modal-botones">
+                <button type="button" id="btnCancelarEliminar" class="btn-cancelar">
+                    No, conservar
+                </button>
+
+                <button type="button" id="btnConfirmarEliminar" class="btn-eliminar">
+                    Sí, eliminar
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- NOTIFICACIONES PERSONALIZADAS -->
+    <div id="notificacion" class="notificacion" role="status" aria-live="polite">
+        <span id="iconoNotificacion">♡</span>
+        <span id="textoNotificacion"></span>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
