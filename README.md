@@ -38,7 +38,7 @@ El frontend se comunica con el backend mediante HTTP. MySQL permanece dentro de 
 ### Estructura del repositorio
 
 ```text
-evaluacion/
+examen-ad/
 ├── compose.yaml        # Servicios db, backend y asterisk
 ├── .env.example        # Plantilla de variables de entorno
 ├── README.md
@@ -64,8 +64,8 @@ El esquema de la base de datos se crea automáticamente con las migraciones de K
 Clonar el repositorio:
 
 ```bash
-git clone https://github.com/annhisok-lang/evaluacion.git
-cd evaluacion
+git clone https://github.com/annhisok-lang/examen-ad.git
+cd examen-ad
 ```
 
 Crear el archivo de variables de entorno:
@@ -242,7 +242,7 @@ El frontend se ejecuta directamente en el equipo anfitrión, fuera de Docker. Es
 Abrir PowerShell en la carpeta `frontend`:
 
 ```powershell
-cd ruta\al\proyecto\evaluacion\frontend
+cd ruta\al\proyecto\examen-ad\frontend
 npx serve .
 ```
 
