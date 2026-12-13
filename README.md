@@ -2,7 +2,7 @@
 
 Proyecto práctico de Aplicaciones Distribuidas.
 
-**Repositorio:** https://github.com/annhisok-lang/evaluacion
+**Repositorio:** https://github.com/annhisok-lang/examen-ad
 
 ## 1. Arquitectura
 
