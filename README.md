@@ -43,12 +43,12 @@ evaluacion/
 ├── .env.example        # Plantilla de variables de entorno
 ├── README.md
 ├── backend/            # API Node.js, Dockerfile, migraciones y seeds
-├── db/                 # Script de referencia del esquema
+├── db/                 # Explica dónde se define el esquema (migraciones Knex)
 ├── asterisk/           # Dockerfile, pjsip.conf, extensions.conf, rtp.conf
 └── frontend/           # Vista que se ejecuta en el host
 ```
 
-El esquema de la base de datos se crea automáticamente con las migraciones de Knex (`backend/migrations`) al iniciar el backend. El archivo `db/schema.sql` documenta el mismo esquema como referencia.
+El esquema de la base de datos se crea automáticamente con las migraciones de Knex (`backend/migrations`) al iniciar el backend. La carpeta `db/` documenta esta decisión.
 
 ## 2. Requisitos previos
 
@@ -111,6 +111,13 @@ Para consultar la IP de Ubuntu:
 ```bash
 ip a
 ```
+
+La subred de la red interna está fijada en `compose.yaml` (`172.18.0.0/16`) para que `local_net` de Asterisk tenga una referencia estable. Si al levantar los contenedores Docker indica que la subred se superpone con otra red (`Pool overlaps with other one on this address space`), elegir otra subred libre (por ejemplo, `172.28.0.0/16`) y cambiarla en **ambos** lugares:
+
+- `compose.yaml` → `networks.red_examen.ipam.config.subnet`
+- `asterisk/pjsip.conf` → `local_net`
+
+Después reconstruir con `docker compose down` y `docker compose up -d --build`.
 
 ## 4. Desplegar los contenedores
 
