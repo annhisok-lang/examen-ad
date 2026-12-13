@@ -10,11 +10,11 @@ La aplicación está distribuida en los siguientes componentes:
 
 | Componente | Ubicación | Función |
 |---|---|---|
-| Frontend | Windows | Interfaz para gestionar países |
-| Backend | Contenedor Docker | API REST con Node.js y Express |
+| Frontend | Windows (host) | Interfaz para gestionar países |
+| Backend | Contenedor Docker | API REST con Node.js, Express, Knex, Objection y Joi |
 | MySQL 8 | Contenedor Docker | Almacenamiento de información |
 | Asterisk | Contenedor Docker | Central telefónica IP |
-| MicroSIP | Windows | Extensión SIP 1001 |
+| MicroSIP | Windows (host) | Extensión SIP 1001 |
 | Linphone | Android | Extensión SIP 2001 |
 
 **Direcciones de red utilizadas en las pruebas:**
@@ -22,26 +22,42 @@ La aplicación está distribuida en los siguientes componentes:
 - Máquina virtual Ubuntu: `192.168.10.65`
 - Equipo Windows: `192.168.10.92`
 - Celular: `192.168.10.52`
-- Red interna Docker: `172.18.0.0/16`
+- Red interna Docker (`red_examen`): `172.18.0.0/16`, fijada en `compose.yaml`
 
 El frontend se comunica con el backend mediante HTTP. MySQL permanece dentro de la red privada de Docker y solamente el backend accede a él.
 
 ### Puertos
 
-| Puerto | Protocolo | Propósito |
-|---|---|---|
-| 3000 | TCP | API REST |
-| 5060 | UDP | Señalización SIP |
-| 10000–10099 | UDP | Audio RTP |
-| 3306 | TCP | MySQL, acceso interno |
+| Puerto | Protocolo | Publicado al host | Propósito |
+|---|---|---|---|
+| 3000 | TCP | Sí | API REST |
+| 5060 | UDP | Sí | Señalización SIP |
+| 10000–10099 | UDP | Sí | Audio RTP |
+| 3306 | TCP | **No** | MySQL, solo accesible desde la red interna de Docker |
+
+### Estructura del repositorio
+
+```text
+evaluacion/
+├── compose.yaml        # Servicios db, backend y asterisk
+├── .env.example        # Plantilla de variables de entorno
+├── README.md
+├── backend/            # API Node.js, Dockerfile, migraciones y seeds
+├── db/                 # Script de referencia del esquema
+├── asterisk/           # Dockerfile, pjsip.conf, extensions.conf, rtp.conf
+└── frontend/           # Vista que se ejecuta en el host
+```
+
+El esquema de la base de datos se crea automáticamente con las migraciones de Knex (`backend/migrations`) al iniciar el backend. El archivo `db/schema.sql` documenta el mismo esquema como referencia.
 
 ## 2. Requisitos previos
 
 - Ubuntu con Docker Engine y Docker Compose.
-- Node.js y npm en Windows.
+- Node.js instalado en Windows (solo para servir el frontend con `npx serve`), o VS Code con la extensión Live Server.
 - MicroSIP instalado en Windows.
 - Linphone instalado en Android.
-- Ambos dispositivos conectados a la misma red local.
+- Windows, Ubuntu y el celular conectados a la misma red local.
+- Firewall que permita 3000/TCP, 5060/UDP y 10000–10099/UDP.
 
 ## 3. Preparar el proyecto
 
@@ -63,13 +79,13 @@ Completar las credenciales de MySQL y las variables de Supabase utilizadas para 
 
 - `DB_HOST=db`
 - `DB_USER`
-- `DB_PASSWORD`
+- `DB_PASSWORD` (no puede quedar vacía)
 - `DB_NAME=pedidosr`
 - `MYSQL_ROOT_PASSWORD`
 - `SUPABASE_URL`
 - `SUPABASE_SECRET_KEY`
 
-No publicar el archivo `.env` ni compartir sus credenciales.
+No publicar el archivo `.env` ni compartir sus credenciales. El archivo `.env` está incluido en `.gitignore`.
 
 ### Configuración de Asterisk
 
@@ -82,7 +98,19 @@ password=CAMBIAR_CLAVE_2001
 
 por las contraseñas elegidas para cada extensión. Deben coincidir con las configuradas en MicroSIP y Linphone.
 
-Verificar también que los parámetros NAT utilicen la IP actual de Ubuntu y la red interna Docker correspondiente.
+Verificar también que los parámetros NAT del transporte usen la IP actual de Ubuntu y la red interna de Docker:
+
+```ini
+external_signaling_address=192.168.10.65
+external_media_address=192.168.10.65
+local_net=172.18.0.0/16
+```
+
+Para consultar la IP de Ubuntu:
+
+```bash
+ip a
+```
 
 ## 4. Desplegar los contenedores
 
@@ -92,7 +120,7 @@ Desde la raíz del proyecto:
 docker compose up -d --build
 ```
 
-Comprobar el estado:
+Comprobar el estado (los tres servicios deben aparecer en ejecución y `db` como `healthy`):
 
 ```bash
 docker compose ps
@@ -114,11 +142,23 @@ docker compose logs -f asterisk
 
 Para salir de los registros, utilizar `Ctrl + C`.
 
-**Explicación:** Docker Compose construye y ejecuta los tres servicios. MySQL dispone de un healthcheck y el backend espera a que la base de datos esté saludable. El script de inicio del backend también reintenta las migraciones si la conexión todavía no está disponible.
+**Explicación:** Docker Compose construye y ejecuta los tres servicios. MySQL dispone de un healthcheck y el backend espera a que la base de datos esté saludable (`depends_on` con `condition: service_healthy`). Al iniciar, el script `start.sh` ejecuta las migraciones de Knex (con reintentos cada 5 segundos si la conexión todavía no está disponible), luego los seeds, y finalmente arranca la API con `node index.js`.
 
 ## 5. Comprobar la API REST
 
-Desde Ubuntu o desde el navegador de Windows:
+Desde Ubuntu o desde el navegador de Windows.
+
+### Endpoints
+
+| Método y ruta | Función |
+|---|---|
+| `GET /api` | Saludo |
+| `GET /api/pais` | Lista los países |
+| `GET /api/pais/:id` | Detalle de un país (404 si no existe) |
+| `POST /api/pais` | Crea un país |
+| `PUT /api/pais/:id` | Modifica un país |
+| `DELETE /api/pais/:id` | Elimina un país |
+| `GET /api/salud` | Estado del backend y de la conexión con MySQL |
 
 ### Saludo
 
@@ -135,14 +175,18 @@ curl http://192.168.10.65:3000/api/pais
 ### Consultar un país específico
 
 ```bash
-curl http://192.168.10.65:3000/api/pais/1
+curl -i http://192.168.10.65:3000/api/pais/1
 ```
+
+Si el ID no existe, la respuesta es HTTP 404.
 
 ### Comprobar el estado de la conexión
 
 ```bash
 curl -i http://192.168.10.65:3000/api/salud
 ```
+
+Con MySQL disponible responde HTTP 200; si MySQL está detenido responde HTTP 503.
 
 ### Crear un país
 
@@ -152,7 +196,7 @@ curl -i -X POST http://192.168.10.65:3000/api/pais \
 -d '{"nombre":"País de prueba","codigo":"TST","estado":true}'
 ```
 
-La API debe validar los datos y responder con el país creado.
+La API valida los datos con Joi y responde HTTP 201 con el país creado.
 
 ### Probar validación Joi
 
@@ -182,45 +226,34 @@ curl -i -X PUT http://192.168.10.65:3000/api/pais/ID \
 curl -i -X DELETE http://192.168.10.65:3000/api/pais/ID
 ```
 
-La API dispone de los métodos GET, POST, PUT y DELETE para gestionar los países.
-
 ## 6. Ejecutar el frontend en Windows
 
-El frontend se ejecuta directamente en el equipo anfitrión, fuera de Docker.
+El frontend se ejecuta directamente en el equipo anfitrión, fuera de Docker. Es una vista en HTML, CSS y JavaScript sin dependencias, por lo que no requiere `npm install`.
+
+**Opción 1: npx serve**
 
 Abrir PowerShell en la carpeta `frontend`:
 
 ```powershell
 cd ruta\al\proyecto\evaluacion\frontend
+npx serve .
 ```
 
-Instalar dependencias:
+Abrir en el navegador la dirección que indique la consola (por ejemplo, `http://localhost:3000` o el puerto que asigne si el 3000 está ocupado).
 
-```powershell
-npm install
+**Opción 2: Live Server**
+
+Abrir la carpeta `frontend` en VS Code, hacer clic derecho en `index.html` y seleccionar **Open with Live Server**.
+
+La dirección de la API utilizada por el frontend está definida al inicio de `frontend/app.js`:
+
+```javascript
+const API_URL = "http://192.168.10.65:3000/api/pais";
 ```
 
-Consultar los scripts disponibles:
+Si cambia la IP de Ubuntu, actualizar este valor.
 
-```powershell
-npm run
-```
-
-Iniciar el servidor de desarrollo si el proyecto tiene configurado el script `dev`:
-
-```powershell
-npm run dev
-```
-
-Abrir en el navegador la dirección local que indique Vite.
-
-La dirección de la API utilizada por el frontend es:
-
-```text
-http://192.168.10.65:3000
-```
-
-La interfaz permite consultar, crear, editar y eliminar países, además de mostrar errores de validación y avisos cuando el backend no está disponible.
+La interfaz permite consultar, crear, editar y eliminar países (con confirmación), muestra los errores de validación que devuelve Joi y presenta un aviso cuando el backend responde con error o no está disponible.
 
 Las imágenes se almacenan mediante Supabase Storage, en el bucket `country-images`.
 
@@ -277,7 +310,7 @@ La respuesta esperada es HTTP 503:
 }
 ```
 
-El backend continúa ejecutándose aunque la base de datos esté detenida.
+El backend continúa ejecutándose aunque la base de datos esté detenida, y la vista muestra el aviso de error.
 
 ### Recuperar MySQL
 
@@ -345,34 +378,35 @@ docker compose logs -f asterisk
 | Parámetro | Valor |
 |---|---|
 | Usuario | 1001 |
-| Servidor | 192.168.10.65 |
+| Servidor / Dominio | 192.168.10.65 |
 | Puerto | 5060 |
 | Transporte | UDP |
-| Contraseña | La configurada en PJSIP |
+| Contraseña | La configurada en `pjsip.conf` para 1001 |
 
 ### Configuración de Linphone (Android)
 
 | Parámetro | Valor |
 |---|---|
 | Usuario | 2001 |
-| Servidor | 192.168.10.65 |
+| Servidor / Dominio | 192.168.10.65 |
 | Puerto | 5060 |
 | Transporte | UDP |
-| Contraseña | La configurada en PJSIP |
+| Contraseña | La configurada en `pjsip.conf` para 2001 |
 
-Ambos clientes deben registrarse contra el mismo servidor Asterisk.
+Ambos clientes deben registrarse contra el mismo servidor Asterisk. Si la red bloquea el tráfico SIP, conectar el equipo al punto de acceso (hotspot) del celular.
 
 ### Prueba de llamadas
 
 - Desde MicroSIP marcar `2001` para llamar al celular.
 - Desde Linphone marcar `1001` para llamar al equipo Windows.
+- Marcar `600` para la prueba de eco.
 - Comprobar que el audio funcione en ambos sentidos.
 
 La señalización se realiza mediante SIP en el puerto 5060/UDP y el audio mediante RTP en el rango 10000–10099/UDP.
 
 La configuración NAT permite anunciar la IP de Ubuntu en lugar de la dirección privada del contenedor.
 
-## 10. Comandos rápidos 
+## 10. Comandos rápidos
 
 | Acción | Comando |
 |---|---|
@@ -381,11 +415,13 @@ La configuración NAT permite anunciar la IP de Ubuntu en lugar de la dirección
 | Ver todos los logs | `docker compose logs -f` |
 | Logs del backend | `docker compose logs -f backend` |
 | Logs de Asterisk | `docker compose logs -f asterisk` |
+| Consola de Asterisk | `docker compose exec asterisk asterisk -rvvv` |
 | Detener MySQL | `docker compose stop db` |
 | Recuperar MySQL | `docker compose start db` |
 | Reiniciar backend | `docker compose restart backend` |
 | Reiniciar Asterisk | `docker compose restart asterisk` |
 | Detener servicios | `docker compose down` |
+| Servir el frontend | `npx serve .` (desde `frontend`) |
 
 ## 11. Conceptos clave para explicar
 
@@ -416,6 +452,10 @@ El volumen nombrado conserva los datos aunque los contenedores sean eliminados y
 **¿Cuál es la diferencia entre SIP y RTP?**
 
 SIP gestiona el registro y el establecimiento y finalización de las llamadas. RTP transporta los paquetes de audio.
+
+**¿Qué problema de NAT aparece con Asterisk en Docker?**
+
+Asterisk podría anunciar en el SDP la IP privada del contenedor, que los softphones no pueden alcanzar. `external_signaling_address`, `external_media_address` y `local_net` hacen que anuncie la IP de Ubuntu y reconozca la red interna.
 
 **¿Qué ocurre si Asterisk se reinicia durante una llamada?**
 
